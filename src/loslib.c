@@ -16,6 +16,10 @@
 #include <string.h>
 #include <time.h>
 
+#if defined(__wasi__)
+#include <wasi/api.h>
+#endif
+
 #include "lua.h"
 
 #include "lauxlib.h"
@@ -187,7 +191,21 @@ static int os_getenv (lua_State *L) {
 
 
 static int os_clock (lua_State *L) {
+#if defined(__wasi__)
+  /* wasi-libc's 'clock' reads the monotonic clock, which also counts the
+     time the process spends off the CPU, and its 'clock_gettime' offers no
+     CPU-time clock; so the process CPU-time clock is read directly, which is
+     what 'clock' gives natively. A runtime that has no CPU-time clock fails
+     that read, and the monotonic clock is read instead, so that the same
+     binary still runs there, timed on elapsed time */
+  __wasi_timestamp_t t;
+  if (__wasi_clock_time_get(__WASI_CLOCKID_PROCESS_CPUTIME_ID, 1, &t) != 0 &&
+      __wasi_clock_time_get(__WASI_CLOCKID_MONOTONIC, 1, &t) != 0)
+    return luaL_error(L, "cannot read a clock");
+  lua_pushnumber(L, (lua_Number)t / (lua_Number)1e9);
+#else
   lua_pushnumber(L, ((lua_Number)clock())/(lua_Number)CLOCKS_PER_SEC);
+#endif
   return 1;
 }
 
