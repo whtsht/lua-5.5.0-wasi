@@ -1,6 +1,5 @@
 #include "setjmp.h"
 
-/* Stub implementations - Asyncify will transform these */
 int setjmp(jmp_buf env) {
     (void)env;
     return 0;
